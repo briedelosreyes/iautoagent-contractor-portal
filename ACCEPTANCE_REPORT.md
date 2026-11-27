@@ -92,3 +92,10 @@ Do not mark the whole project complete until all of the following are demonstrat
 4. Rerun the affected acceptance tests and inspect the signed-in live portal after publication. Chrome automation is currently timing out, so the latest authenticated visual check is not yet repeated.
 
 Repeatable expanded checks: `acceptance/verify-remaining-workflows.sql` and `acceptance/verify-delivery-worker.mjs`. A runtime harness pass does not substitute for external delivery evidence.
+
+
+### Published build verification
+
+The published `https://portal.iautoagent.com/` response matched the tested local `index.html` byte-for-byte (SHA-256 `4e8989f8f04ab1694de220a04724cd1e7197c7b0f43ef555ea542b6d65e25ec7`). The downloaded live build passed all nine payroll interface checks and all three assignment workflow feedback/validation checks. This verifies the served build, while the signed-in visual check remains open because Chrome control is unavailable.
+
+Health advisories returned no findings. The security advisor still reports existing privileged-function exposure notices and disabled leaked-password protection; intentional authenticated RPCs require their internal authorization checks and must not be blanket-revoked. Provider password protection should be reviewed separately: [Supabase password security](https://supabase.com/docs/guides/auth/password-security). This acceptance is not a blanket security certification.
