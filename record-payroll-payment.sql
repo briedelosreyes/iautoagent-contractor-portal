@@ -52,7 +52,10 @@ begin
   if not found then raise exception 'Payroll item not found.'; end if;
   -- Serialize payment recording per run, including concurrent contractor payments.
   select * into v_run from public.car_concierge_payroll_runs where id=v_run_id for update;
-  select * into v_item from public.car_concierge_payroll_items where id=p_payroll_item_id for update;
+  if not found then raise exception 'Payroll run no longer exists.'; end if;
+  select * into v_item from public.car_concierge_payroll_items
+    where id=p_payroll_item_id and payroll_run_id=v_run.id for update;
+  if not found then raise exception 'Payroll item changed. Refresh and review it again.'; end if;
   if v_item.status='paid' then raise exception 'This contractor payment is already recorded.'; end if;
   if v_run.status='paid' then raise exception 'This payroll run is already paid.'; end if;
   if p_expected_amount is null or v_item.gross_pay is distinct from p_expected_amount or v_item.gross_pay <= 0 then
