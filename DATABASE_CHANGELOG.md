@@ -12,7 +12,7 @@ This file tracks every production database change made to the iAutoAgent Contrac
 
 ## Change-Control Rules
 
-1. Every SQL script must have a unique sequential query number.
+1. Every new database change must have a unique migration identifier. Preserve historical query numbers; new hosted migrations may use the platform timestamp and a descriptive snake_case name.
 2. The SQL Editor query name must match the title used in this file.
 3. Never reuse a query number.
 4. Record the date applied and the person who ran it.
@@ -2015,9 +2015,9 @@ The following major portal capabilities are active:
 
 ## Current Migration Position
 
-- Latest verified production migration: `38`
-- Completed inspection queries: `37.18`, `37.19`, and `38.1`
-- Next planned migration: `39 – Integrate Payroll Notification Enqueue into Payroll Workflow RPCs`
+- This historical numbered register ends at 38.1 and is not a complete inventory of later changes.
+- The dated reconciliation below records the verified current payroll behavior and the November 27 hosted migration.
+- Legacy payroll approval-email integration is superseded for the normal Director-operated payment tracker. Do not execute the former planned Query 39 solely because it appears in this historical register.
 - Query 37 is superseded and must not be reused.
 - Existing migration and inspection query numbers must not be reused or renumbered.
 
@@ -2044,3 +2044,41 @@ USING (
 The ownership helper already requires an active linked Listing Agent record and the active portal role. This preserves the existing intended visibility scope; INSERT/UPDATE policies, role assignments, and RLS remain unchanged.
 
 Verification used the authenticated role and Pedro’s JWT subject, with Todd Altrogge as concierge. The original INSERT RETURNING reproduced the exact row-level-security error. With the correction, creating and returning the draft and editing it passed. Creating a draft for an unowned agent remained denied with insufficient_privilege. Tests rolled back all test rows. Repeated the regression after committing the policy and confirmed the production policy definition. No real assignment was submitted and no notification was sent.
+
+
+## 2026-11-27 — Payroll release reconciliation
+
+**Status:** Current definitions and behavior verified; earlier deployment dates are not reconstructed.
+
+The Director of Operations retains the internal `client_services_director` role and full payroll and Users & Rates access. Payroll Team is removed from assignable interface roles; the former Payroll View account is archived with no active roles. Historical catalog codes and records remain for compatibility. These are role/profile data changes, not a table rename.
+
+Installed payroll tables are `car_concierge_payroll_periods`, `car_concierge_payroll_runs`, `car_concierge_payroll_items`, `car_concierge_payroll_line_items`, and `car_concierge_payroll_events`. The proposed batch/payout model in older planned sections is superseded.
+
+The individual payment RPC records external payment without approval or money movement. It validates the actor, date, reference, expected amount, run and item existence, and duplicate status under row locks. Source selection excludes paid items even in rejected legacy runs. Generation refuses recalculation after any payment. Applied definitions are preserved in `record-payroll-payment.sql` and `acceptance/payroll-hardening.sql`. Rollback verification is in `acceptance/verify-final-payroll.sql`.
+
+Do not remove historical approval statuses, notification tables, or role codes as part of interface simplification. Do not reverse paid data or regenerate paid sources as a rollback.
+
+## 2026-11-27 — Accepted assignment cancellation with reason
+
+**Status:** Applied through hosted migration `accepted_assignment_cancellation_with_reason`; verified with rollback fixtures.
+
+Updated the lifecycle state machine to permit cancellation of unstarted accepted and declined assignments. Added `cancel_car_concierge_assignment(uuid,text)`: Director authority or ownership of a Listing Agent-booked Showing is required, as are an unstarted eligible assignment and a reason. The server records the actor and current cancellation time and calculates the existing cancellation policy. Existing appointment events are queued for cancellation. Anonymous execution is revoked.
+
+Tests verified Director cancellation, concierge rejection, accepted cancellation, and the strict boundary: 59 minutes is payable, exactly 60 minutes and after pickup are not. No real assignment was canceled. Source: `acceptance/20261127_assignment_cancellation.sql`. To reverse, restore the prior state machine and remove the new RPC only after reverting its interface; preserve cancellation audit data.
+
+## 2026-11-27 — Calendar worker restoration and delivery acceptance
+
+**Status:** Calendar worker version 12 deployed; operational delivery acceptance remains open.
+
+The previous deployed worker consisted of a description-builder fragment with no request handler. Restored the complete authenticated worker with a preview-only default: execution requires explicit `execute:true`. This prevents unexpected replay of historical queued invitations while the backlog is reconciled. Non-cancellation jobs for assignments no longer accepted/in-progress are skipped. Create/cancel request recipient updates; edits are silent. Payloads explicitly request no Google Meet conference; the external handler must honor that contract. Source: `supabase/functions/calendar-sync-worker/index.ts`.
+
+An isolated authorized calendar test created, updated, and canceled the same event successfully. The completion-email test returned `Unsupported notification_type.`; this is an unresolved external Google Apps Script handler gap, not a passed email test. No historical notification backlog was replayed. The temporary delivery-test endpoint was replaced with an inert HTTP 410 handler and JWT verification enabled (version 2).
+
+The database has no `cron.job` relation; do not claim a scheduled retry worker exists based on the restored function alone. Whole-project completion requires email handler support, end-to-end recipient verification, backlog reconciliation, and a verified retry invocation path.
+
+
+## 2026-11-27 — Missing scheduler ownership guard
+
+**Status:** Applied and verified through hosted migration `cancel_assignment_reject_missing_scheduler_ownership`.
+
+Cancellation authorization explicitly coalesces the ownership predicate to false. An active Listing Agent cannot use a null original scheduler to bypass the personally-booked Showing restriction. The regression constructed a null-scheduler Showing and confirmed insufficient privilege; all fixture data rolled back. This is a separate follow-up migration, preserving the earlier applied definition. Source: `acceptance/cancel_assignment_reject_missing_scheduler_ownership.sql`.
