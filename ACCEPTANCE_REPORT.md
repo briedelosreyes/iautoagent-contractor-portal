@@ -1,6 +1,6 @@
 # Contractor Portal Final Acceptance
 
-**Result: PASS — this release is complete.**
+**Result: Payroll/access release PASS; whole-project acceptance OPEN.**
 
 **Acceptance date:** November 27, 2026, Central Time.
 
@@ -49,6 +49,46 @@ No real payments were sent or marked paid during acceptance. No user invitations
 
 Detailed local evidence is stored in the project's `acceptance` folder as `payroll-test-results.json`, `ui-test-results.json`, and `live-ui-results.json`. The interface regression suite passed nine checks. The SQL test must retain its rollback and fixture guards when rerun.
 
-**Open blockers for this release: none.**
+**Open blockers for the original payroll/access release: none. Whole-project blockers are listed below.**
 
-The portal records externally sent payments; payment execution and reconciliation against the payment service remain normal payroll operations. Separate assignment/calendar delivery and commission-calculation workflows are outside this release's acceptance scope.
+The portal records externally sent payments; payment execution and reconciliation against the payment service remain normal payroll operations. The expanded whole-project checks below extend the original release scope.
+
+
+## Expanded acceptance — November 27, 2026
+
+| Area | Observed result |
+| --- | --- |
+| Assignment creation and validation | Pass: missing appointment rejected; valid request created in a rolled-back fixture |
+| Acceptance and ownership | Pass: assigned concierge accepted; wrong concierge and stale version rejected |
+| Decline and reassignment | Pass: short explanation rejected; decline enters open pool; reassignment updates recipient and request version |
+| Time and completion | Pass: location required, start/end GPS recorded, missing photos/video ratings rejected, completion status tracked |
+| Additional costs | Pass: contractor request, Director approval amount/audit, self-approval rejection, duplicate review rejection |
+| Cancellation | Pass: accepted unstarted assignment can be canceled with reason and actor; strict timing boundaries pass; unrelated concierge and Listing Agent without scheduler ownership rejected |
+| Archive | Pass: mistaken unstarted fixture is soft-deleted with reason/actor audit |
+| Commission | Pass: run generation/idempotency, invalid dates and unauthorized generation rejected, rule rate and calculated amount reconcile |
+| Worker and UI regressions | Pass: 9 payroll interface checks, 3 workflow feedback/validation checks, 5 calendar worker checks |
+| Live calendar transport | Pass: an isolated own-account event was created, edited, and canceled under the same event ID |
+| Completion-email transport | FAIL: the external handler returned `Unsupported notification_type.` |
+| Email receipt and Calendar recipient/no-Meet delivery | OPEN: calendar self-organizer was removed from the guest list; this test proves event lifecycle, not recipient email delivery or no-Meet behavior |
+| Retry operation | OPEN: worker restored as version 12 with preview-only default; scheduled invocation/backlog reconciliation not verified |
+| Temporary diagnostic endpoint | Disabled: version 2 is an inert HTTP 410 handler with JWT verification enabled |
+
+The SQL tests ran in transactions that rolled back. No real contractor was paid, no real assignment was canceled, and no historic notification backlog was replayed. The live calendar test used a clearly labeled internal fixture with only the authorized own-account address; cancellation returned success. Detailed delivery responses remain local and are not committed to the public repository.
+
+### Additional corrections
+
+- Published cancellation now uses an authorized server operation, requires a reason, supports eligible accepted work, and queues existing calendar cancellations.
+- Calendar delivery failure after acceptance no longer presents successful acceptance as a failure.
+- Cancellation ownership is fail-closed when the original scheduler is missing. Applied follow-up migration: `cancel_assignment_reject_missing_scheduler_ownership`.
+- Restored the complete calendar worker from a deployed fragment. Preview is the default, execution is explicit, and stale non-active assignment invitations are skipped. This is a safeguarded restoration, not an enabled automatic retry service.
+
+### Completion gate
+
+Do not mark the whole project complete until all of the following are demonstrated:
+
+1. Locate and update the deployed Google Apps Script handler to support completion and additional-cost notifications, with correct recipients, content, durable idempotency, error recording, and retry. The database currently marks completions pending, but the deployed edge service has no completion dispatcher. Both the handler and dispatch path must be completed.
+2. Verify an actual notification reaches the authorized test mailbox through the production path, and confirm event invitations/cancellations and no-Meet requirements.
+3. Reconcile the calendar backlog against authoritative appointment event IDs, then enable and verify an invocation path for retries. Do not replay old creates blindly.
+4. Rerun the affected acceptance tests and inspect the signed-in live portal after publication. Chrome automation is currently timing out, so the latest authenticated visual check is not yet repeated.
+
+Repeatable expanded checks: `acceptance/verify-remaining-workflows.sql` and `acceptance/verify-delivery-worker.mjs`. A runtime harness pass does not substitute for external delivery evidence.
