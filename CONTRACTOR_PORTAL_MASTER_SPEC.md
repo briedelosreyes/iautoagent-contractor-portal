@@ -2,13 +2,19 @@
 
 **Document name:** `CONTRACTOR_PORTAL_MASTER_SPEC.md`  
 **System:** iAutoAgent Contractor Portal  
-**Version:** 1.0  
-**Status:** Approved for implementation  
+**Version:** 1.1
+**Status:** Current requirements; whole-project acceptance in progress (2026-11-27)
 **Primary repository:** GitHub Pages repository for the Contractor Portal  
 **Primary database:** Supabase  
 **Primary integrations:** Google Calendar, email notifications, Supabase Edge Functions
 
 ---
+
+## Current payroll and Calendar requirements
+
+The Director of Operations generates and reviews contractor payroll, sends payment outside the portal, and records each contractor payment in the portal. Payroll submission, approval, and their notifications are superseded for this workflow. Existing historical run statuses remain part of the audit record.
+
+New portal Calendar invitations must notify their intended recipients and must not include a Google Meet link. This applies to client and contractor copies of portal-generated events.
 
 # 1. Purpose
 
@@ -23,7 +29,7 @@ It defines:
 - Notification rules
 - Cancellation rules
 - Additional-cost approval
-- Payroll generation and approval
+- Payroll generation, review, and payment recording
 - ACH payout tracking
 - Audit and timeline requirements
 - Dashboard requirements
@@ -43,12 +49,12 @@ The Contractor Portal must allow iAutoAgent to:
 3. Schedule and synchronize assignment appointments with Google Calendar.
 4. Allow Car Concierges to accept, decline, and complete assignments.
 5. Allow Car Concierges to submit additional-cost requests.
-6. Allow the Client Services Director to approve or deny additional costs.
+6. Allow the Director of Operations to approve or deny additional costs.
 7. Calculate projected contractor pay by semimonthly pay period.
 8. Apply the approved late-cancellation pay rule.
-9. Allow the Payroll Team to generate projected payouts.
-10. Require Client Services Director approval before ACH payout initiation.
-11. Track ACH payout initiation and payment completion.
+9. Allow the Director of Operations to generate and review contractor totals.
+10. Let the Director of Operations mark individual contractors paid without a separate approval.
+11. Track external payments, who recorded them, and when.
 12. Provide executive visibility through a separate CEO role.
 13. Preserve a complete audit trail of important system activity.
 14. Prevent users from accessing or modifying data outside their authority.
@@ -57,15 +63,9 @@ The Contractor Portal must allow iAutoAgent to:
 
 # 3. Approved Version 1 Roles
 
-The portal will support five distinct roles:
+Current roles are CEO, Director of Operations, Listing Agent, Car Concierge, and the separately authorized Vehicle Finder agent role. A user may hold multiple stored roles. Sales Agent directory activity is separate from portal login roles.
 
-1. CEO
-2. Client Services Director
-3. Payroll Team
-4. Listing Agent
-5. Car Concierge
-
-A user may have one or more roles only when specifically authorized. Permissions must be evaluated from the authenticated user's stored role assignments, not from interface visibility alone.
+Payroll Team is retired: do not offer it in Users & Rates or require it for payroll. Historical role catalog values and audit records may remain. Director of Operations retains the internal code `client_services_director`; changing the displayed title must preserve full payroll and Users & Rates authority.
 
 ---
 
@@ -73,7 +73,7 @@ A user may have one or more roles only when specifically authorized. Permissions
 
 ## 4.1 CEO
 
-The CEO role is intended for Jay and must remain separate from the Client Services Director role.
+The CEO role is intended for Jay and must remain separate from the Director of Operations role.
 
 ### CEO can
 
@@ -113,11 +113,11 @@ Emergency override permissions may exist, but routine operational controls shoul
 
 ---
 
-## 4.2 Client Services Director
+## 4.2 Director of Operations
 
-The Client Services Director is the primary operational administrator.
+The Director of Operations is the primary operational administrator.
 
-### Client Services Director can
+### Director of Operations can
 
 - Create assignments
 - Edit assignments
@@ -134,73 +134,23 @@ The Client Services Director is the primary operational administrator.
 - Deny additional costs
 - Cancel additional-cost requests when appropriate
 - Review payroll projections
-- Approve payroll projections
-- Reject payroll projections
-- Place payroll projections on hold
-- Add approval notes
+- Generate and refresh unpaid payroll drafts
+- Record contractor payments after external payment
+- Review paid/unpaid status and payment history
+- Manage Users & Rates
 - View all payroll records
 - View all audit records
 - View all assignment timelines
 - View all internal notes
 - View reporting and dashboards
 
-### Client Services Director restrictions
+### Payroll and user administration
 
-The Client Services Director should not:
+The Director of Operations generates and reviews payroll, records external contractor payments, and manages Users & Rates without a Payroll Team role or separate payroll approval. Amount changes require an explicit adjustment and audit reason.
 
-- Record ACH initiation unless separately granted Payroll Team access
-- Mark ACH payouts paid unless separately granted Payroll Team access
-- Change system-calculated payroll amounts silently
+## 4.3 Retired Payroll Team role
 
-Any payroll adjustment must be recorded as a separate adjustment with a reason and audit trail.
-
----
-
-## 4.3 Payroll Team
-
-The Payroll Team role is responsible for payroll preparation and ACH payout tracking.
-
-### Payroll Team can
-
-- View contractor payroll data
-- View payable assignments
-- View approved additional costs
-- View late-cancellation pay
-- View contractor totals by pay period
-- Generate projected contractor payouts
-- Save payroll projections as draft
-- Submit payroll projections for approval
-- Revise rejected payroll projections
-- Resubmit corrected payroll projections
-- Record ACH payout initiation
-- Add an ACH confirmation or reference number
-- Add payout notes
-- Mark a payout paid
-- View payroll history
-- Export payroll data when implemented
-
-### Payroll Team cannot
-
-- Create or edit assignments
-- Change assignment hours
-- Change assignment rates
-- Change cancellation eligibility
-- Approve additional costs
-- Approve its own payroll projection
-- Cancel assignments
-- Delete assignments
-- Approve payroll projections
-- Alter completed assignment data without an authorized correction process
-
-### ACH-only rule
-
-The company uses ACH for contractor payouts.
-
-Therefore:
-
-- The system must not ask the Payroll Team to select a payout method.
-- No payout-method field is required for normal Version 1 use.
-- Any stored payment method should default to ACH internally only if needed for technical compatibility.
+This role is unavailable for new assignments. Its historical database code is retained only for compatibility; normal payroll has no Payroll Team dependency.
 
 ---
 
@@ -329,7 +279,7 @@ The assignment will not proceed but remains preserved for history, reporting, an
 
 # 7. Assignment Creation
 
-The Client Services Director creates assignments.
+The Director of Operations creates assignments.
 
 At minimum, the system should support:
 
@@ -384,7 +334,7 @@ On decline:
 - Decline timestamp must be stored.
 - Decline reason should be captured.
 - `Assignment Declined` must be recorded.
-- Client Services Director should be notified.
+- Director of Operations should be notified.
 - The assignment remains available for reassignment.
 - The system must not delete the assignment.
 
@@ -396,7 +346,7 @@ On decline:
 
 Calendar invitations should include the appropriate participants based on assignment type:
 
-- Client Services Director
+- Director of Operations
 - Assigned Car Concierge
 - Listing Agent when applicable
 - Client when applicable and approved
@@ -457,7 +407,7 @@ Upon successful completion:
 3. Completing user is stored.
 4. Payable assignment amount is finalized according to approved rules.
 5. `Assignment Completed` is recorded in the timeline.
-6. Client Services Director receives a completion email.
+6. Director of Operations receives a completion email.
 7. Listing Agent receives a completion email when applicable.
 8. Notification delivery is logged.
 9. Duplicate completion emails are prevented.
@@ -470,7 +420,7 @@ When any assignment is completed:
 
 ## Required recipients
 
-- Client Services Director
+- Director of Operations
 - Listing Agent when the assignment has an applicable Listing Agent
 
 ## Email content
@@ -523,7 +473,7 @@ Required fields:
 
 When submitted:
 
-- Client Services Director receives an email immediately.
+- Director of Operations receives an email immediately.
 - `Additional Cost Submitted` is recorded in the timeline.
 - The request status becomes Pending.
 
@@ -596,14 +546,14 @@ Deletion:
 - Removes the assignment from operational views
 - Must not create cancellation pay
 - Requires an audit record
-- Requires Client Services Director authority
+- Requires Director of Operations authority
 - Requires explicit confirmation
 
 ---
 
 # 14. Assignment Cancellation Authority
 
-## Client Services Director
+## Director of Operations
 
 May cancel any assignment for a legitimate business reason.
 
@@ -619,9 +569,9 @@ May cancel only a showing personally booked by that Listing Agent.
 
 May not cancel assignments.
 
-## Payroll Team
+## Retired Payroll Team
 
-May not cancel assignments.
+No current operational authority.
 
 ---
 
@@ -684,7 +634,7 @@ The system must:
 
 # 17. Deletion Workflow
 
-Only the Client Services Director may permanently delete a mistaken assignment in Version 1.
+Only the Director of Operations may permanently delete a mistaken assignment in Version 1.
 
 Before deletion, the user must:
 
@@ -846,362 +796,34 @@ Non-payable cancellations must not be included in projected pay.
 
 # 22. Payroll Data Structure
 
-The recommended payroll model includes:
-
-## payroll_batches
-
-Represents one payroll processing cycle.
-
-Suggested fields:
-
-- Batch ID
-- Pay-period start
-- Pay-period end
-- Batch status
-- Created by
-- Created timestamp
-- Submitted timestamp
-- Approved timestamp
-- Completed timestamp
-- Notes
-
-## contractor_payouts
-
-Represents one contractor's payout within a payroll batch.
-
-Suggested fields:
-
-- Payout ID
-- Batch ID
-- Contractor ID
-- Projected assignment pay
-- Approved additional costs
-- Late-cancellation pay
-- Adjustments
-- Projected total
-- Approved total
-- Payout status
-- Generated by
-- Generated timestamp
-- Submitted timestamp
-- Approved by
-- Approved role
-- Approved timestamp
-- Approval notes
-- Rejection notes
-- Hold notes
-- ACH initiated timestamp
-- ACH initiated by
-- ACH reference
-- ACH notes
-- Paid timestamp
-- Marked paid by
-
-## contractor_payout_items
-
-Represents individual payable items included in a payout.
-
-Possible item types:
-
-- Completed Assignment
-- Approved Additional Cost
-- Late Cancellation Pay
-- Authorized Adjustment
-
-Each item must retain its source record and amount.
-
----
+The installed tables are `car_concierge_payroll_periods`, `car_concierge_payroll_runs`, `car_concierge_payroll_items`, `car_concierge_payroll_line_items`, and `car_concierge_payroll_events`. The former proposed `payroll_batches` and `contractor_payouts` designs are superseded. Each item belongs to one contractor and run; line items preserve assignment, cancellation, approved-cost, and adjustment sources.
 
 # 23. Payroll Statuses
 
-Approved Version 1 payroll statuses:
-
-- Draft
-- Pending Client Services Approval
-- Approved for Payout
-- Rejected
-- On Hold
-- ACH Payout Initiated
-- Paid
-- Reopened
-
-## Status rules
-
-### Draft
-
-Payroll Team is preparing the projection.
-
-### Pending Client Services Approval
-
-Projection has been submitted and is waiting for review.
-
-### Approved for Payout
-
-Client Services Director or authorized CEO approved the projection.
-
-### Rejected
-
-Projection requires correction before resubmission.
-
-### On Hold
-
-Processing is paused pending clarification or resolution.
-
-### ACH Payout Initiated
-
-Payroll Team has initiated the ACH payout.
-
-### Paid
-
-Payroll Team has confirmed the payout as paid.
-
-### Reopened
-
-A previously approved, initiated, or paid record has been reopened through an authorized correction process.
-
----
+The current operator sees Paid or Unpaid for each contractor and a paid count for each run. Historical draft, submitted, approved, rejected, reopened, on-hold, and initiation states remain audit-compatible. They are not prerequisites for recording an external payment.
 
 # 24. Payroll Generation Workflow
 
-## Step 1: Payroll Team generates projected amount
+1. The Director selects the payroll date and generates the applicable semimonthly period. A missing current period must never silently select an older run.
+2. Review hours, assignment pay, cancellation pay, approved costs, adjustments, and contractor totals.
+3. Refresh only an eligible unpaid draft or reopened run. Refuse recalculation once any contractor payment is recorded.
+4. Preserve paid source exclusions even in historical rejected runs. Never pay a source twice.
 
-The Payroll Team selects a pay period and generates one projected payout per contractor.
+# 25. Payroll Review
 
-The calculation includes:
+Review is performed directly by the Director. Submission and a separate approval are retired from the normal workflow. Correction of a historical run must preserve paid records and its audit history.
 
-- Completed assignment pay
-- Approved additional costs
-- Late-cancellation pay
-- Authorized adjustments
+# 26. Payroll Notifications
 
-The system records:
+Normal generation, review, and marking paid do not require approval emails. Legacy notification records and functions remain for audit compatibility. This does not remove assignment acceptance, decline, completion, or cost-review notification requirements.
 
-- Generated by
-- Generated timestamp
-- Original projected amount
-- Included payout items
+# 27. Record External Payment
 
-## Step 2: Payroll Team reviews draft
-
-Payroll Team may review the itemized projection before submission.
-
-## Step 3: Payroll Team submits for approval
-
-Upon submission:
-
-- Status becomes `Pending Client Services Approval`.
-- Submitted timestamp is recorded.
-- Submitting Payroll Team user is recorded.
-- Client Services Director receives an email.
-- `Submitted for Approval` is added to the payroll timeline.
-
----
-
-# 25. Payroll Approval Workflow
-
-## Client Services Director review options
-
-The Client Services Director may:
-
-- Approve
-- Reject
-- Place on hold
-- Add review notes
-
-An authorized CEO may perform the same actions when needed.
-
-## Approval rule
-
-The approver should not silently overwrite the submitted projected amount.
-
-If a change is necessary:
-
-- The original amount remains visible.
-- The difference must be entered as an adjustment.
-- A reason is required.
-- The action is audited.
-
-## On approval
-
-The system must:
-
-- Set status to `Approved for Payout`.
-- Record approved amount.
-- Record approver.
-- Record approver role.
-- Record approval timestamp.
-- Record approval notes.
-- Email the Payroll Team member who submitted the projection.
-- Record `Payroll Approved`.
-
-## On rejection
-
-The system must:
-
-- Set status to `Rejected`.
-- Require rejection notes.
-- Email the Payroll Team member who submitted the projection.
-- Allow revision and resubmission.
-- Record `Payroll Rejected`.
-
-## On hold
-
-The system must:
-
-- Set status to `On Hold`.
-- Require hold notes.
-- Email the Payroll Team member who submitted the projection.
-- Record `Payroll Placed on Hold`.
-
----
-
-# 26. Payroll Notification Rules
-
-## Projection submitted
-
-Recipient:
-
-- Client Services Director
-
-Email should include:
-
-- Contractor
-- Pay period
-- Projected amount
-- Completed assignment total
-- Approved additional-cost total
-- Late-cancellation total
-- Adjustments
-- Payroll Team submitter
-- Link to review
-
-## Projection approved
-
-Recipient:
-
-- The Payroll Team member who submitted the projection
-
-Email should include:
-
-- Contractor
-- Pay period
-- Approved amount
-- Approved by
-- Approver role
-- Approval timestamp
-- Approval notes
-- Link to payout record
-
-## Projection rejected
-
-Recipient:
-
-- The Payroll Team member who submitted the projection
-
-Email should include:
-
-- Contractor
-- Pay period
-- Rejection reason
-- Rejected by
-- Required correction
-- Link to revise
-
-## Projection placed on hold
-
-Recipient:
-
-- The Payroll Team member who submitted the projection
-
-Email should include:
-
-- Contractor
-- Pay period
-- Hold reason
-- Placed on hold by
-- Required follow-up
-- Link to record
-
-## Projection revised and resubmitted
-
-Recipient:
-
-- Client Services Director
-
-The resubmission email must identify the revision and prior rejection or hold status.
-
----
-
-# 27. ACH Payout Workflow
-
-Once a payout is approved:
-
-1. Payroll Team initiates ACH through the company's external ACH process.
-2. Payroll Team records the initiation in the portal.
-3. Status becomes `ACH Payout Initiated`.
-4. Payroll Team later confirms payment completion.
-5. Status becomes `Paid`.
-
-## ACH initiation fields
-
-Required:
-
-- ACH amount initiated
-- ACH initiation date
-- Initiated by
-
-Optional:
-
-- ACH confirmation or reference number
-- Notes
-
-Automatically stored:
-
-- Initiated timestamp
-- Previous status
-- New status
-
-## Paid fields
-
-Required:
-
-- Paid date
-- Marked paid by
-
-Optional:
-
-- Final ACH reference
-- Notes
-
----
+Pay outside the portal, then select **Mark as Paid** on the contractor row and confirm. This records status only and sends no money. The server validates the Director, item and run, payment date, expected amount, and duplicate payment protection while locking the records. Store the recorder, payment date, amount, optional reference, and audit event. Paid totals and paid/unpaid filters must refresh immediately.
 
 # 28. Payroll Timeline
 
-Required payroll timeline events:
-
-- Projection Generated
-- Projection Submitted
-- Projection Approved
-- Projection Rejected
-- Projection Placed on Hold
-- Projection Revised
-- Projection Resubmitted
-- ACH Payout Initiated
-- Payout Marked Paid
-- Payroll Reopened
-- Adjustment Added
-- Adjustment Removed
-
-Each event must include:
-
-- User
-- Role
-- Timestamp
-- Previous status
-- New status
-- Amount when applicable
-- Notes
-- Supporting metadata
+Preserve generation, refresh, legacy review events, adjustments, reopening, and individual payment events with actor and timestamp. Paid items and their source lines are locked against silent changes.
 
 ---
 
@@ -1213,7 +835,7 @@ The CEO dashboard should prioritize:
 
 - Active assignments
 - Pending operational issues
-- Payroll awaiting approval
+- Unpaid contractor totals
 - Payouts on hold
 - ACH payouts initiated
 - Paid contractor totals
@@ -1226,9 +848,9 @@ The CEO dashboard should prioritize:
 
 The CEO dashboard should emphasize visibility and oversight rather than routine data entry.
 
-## 29.2 Client Services Director Dashboard
+## 29.2 Director of Operations Dashboard
 
-The Client Services Director dashboard should prioritize:
+The Director of Operations dashboard should prioritize:
 
 - Create assignment
 - Pending assignments
@@ -1236,28 +858,18 @@ The Client Services Director dashboard should prioritize:
 - Completed assignments
 - Canceled assignments
 - Additional costs awaiting review
-- Payroll awaiting approval
+- Unpaid contractor totals
 - Calendar errors
 - Notification errors
 - Search and filters
 - Assignment timeline
 - Delete mistaken assignment workflow
 
-## 29.3 Payroll Team Dashboard
+## 29.3 Contractor Payments
 
-The Payroll Team dashboard should prioritize:
+The Director sees semimonthly periods, contractor totals, Paid/Unpaid status, paid counts, search, per-run status filters, and expandable source details. Expand and Collapse affect only the selected run.
 
-- Current payroll period
-- Draft payroll batches
-- Projections ready to submit
-- Rejected projections
-- Payouts on hold
-- Approved payouts
-- ACH payouts to initiate
-- Initiated payouts awaiting completion
-- Paid history
-- Contractor-level itemization
-- Export controls
+---
 
 ## 29.4 Listing Agent Dashboard
 
@@ -1288,7 +900,9 @@ The Car Concierge dashboard should prioritize:
 
 # 30. Search and Filtering
 
-## Client Services Director filters
+The Sales Agent directory provides Active, Inactive, and All filters, defaults to Active, and filters by stored directory activity. Users & Rates retains its own active/archived account filter.
+
+## Director of Operations filters
 
 - Pending
 - Active
@@ -1392,13 +1006,13 @@ Supabase Row-Level Security must enforce data access.
 
 May read executive and operational records according to approved scope.
 
-## Client Services Director
+## Director of Operations
 
 May read and manage operational records according to approved scope.
 
-## Payroll Team
+## Retired Payroll Team
 
-May read payroll source data and manage payroll records but must not modify assignments or approvals outside payroll authority.
+No current role assignment or separate approval is required. Director of Operations manages payroll and Users & Rates.
 
 ## Listing Agent
 
@@ -1427,8 +1041,8 @@ The database must enforce:
 - No duplicate automatic notification event for the same recipient
 - No unauthorized cross-contractor payroll access
 - No late-cancellation pay without a scheduled pickup timestamp
-- No payout initiation before approval
-- No paid status before ACH initiation unless an authorized exception is recorded
+- Only an authorized Director may record external contractor payment
+- Reject duplicate payment recording and recalculation of paid items
 
 ---
 
@@ -1496,7 +1110,7 @@ Version 1 reporting should support:
 - Approved payroll totals
 - ACH initiated totals
 - Paid totals
-- Payroll records awaiting approval
+- Unpaid contractor records
 - Payroll records on hold
 
 Revenue reporting is not required unless the necessary business data is already available and approved for the portal.
@@ -1527,14 +1141,14 @@ Revenue reporting is not required unless the necessary business data is already 
 - Payroll calculations
 - Permission enforcement
 
-## Milestone 3: Client Services Director Portal
+## Milestone 3: Director of Operations Portal
 
 - Assignment filters
 - Search
 - Cancellation workflow
 - Delete workflow
 - Cost review
-- Payroll approval
+- Payroll review and payment recording
 - Timeline
 - Internal notes
 
@@ -1571,7 +1185,7 @@ Revenue reporting is not required unless the necessary business data is already 
 - Executive metrics
 - Payroll visibility
 - Operational alerts
-- Authorized approval and hold actions
+- Authorized payment recording and audit review
 - Reports
 
 ---
@@ -1624,17 +1238,17 @@ The following may be considered later but are not required for Version 1 unless 
 Version 1 is considered functionally complete only when:
 
 1. Every role sees only authorized data and controls.
-2. Client Services Director can create, edit, cancel, and delete eligible assignments.
+2. Director of Operations can create, edit, cancel, and delete eligible assignments.
 3. Listing Agents can cancel only personally booked showings.
 4. Car Concierges can accept, decline, complete, and submit costs.
 5. Completion emails reach required recipients without duplicates.
 6. Additional costs require approval before payroll inclusion.
 7. Late-cancellation pay follows the strict less-than-60-minute rule.
-8. Payroll Team can generate and submit projected payouts.
-9. Client Services Director receives the submission email.
-10. Submitting Payroll Team member receives the approval decision email.
-11. Payroll Team can record ACH initiation.
-12. Payroll Team can mark payouts paid.
+8. Director of Operations can generate and refresh eligible unpaid payroll.
+9. Director of Operations retains full Users & Rates access.
+10. Payroll Team is absent from the Users & Rates role choices.
+11. Mark as Paid records external payment without sending money or requiring approval.
+12. Paid items cannot be duplicated or recalculated.
 13. CEO has a separate role and executive dashboard.
 14. Assignment and payroll timelines capture required events.
 15. Deleted assignments retain a complete deletion audit.
@@ -1662,6 +1276,7 @@ For every material update:
 
 | Version | Date | Change | Approved By |
 |---|---|---|---|
+| 1.1 | 2026-11-27 | Director title and access; retired Payroll Team approval workflow; installed payroll tables; individual paid tracking; Sales Agent activity filter; retained Calendar invitation/no-Meet requirement | Brie Delos Reyes |
 | 1.0 | 2026-07 | Initial master specification based on approved Version 1 requirements | Brie Delos Reyes |
 
 ---
